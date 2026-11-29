@@ -631,7 +631,16 @@ function lockUI(on){
   updatePlayBtn();
 }
 const slug = s => (s || 'clip').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').slice(0,40).replace(/^-+|-+$/g,'') || 'clip';
-let lastFile = null;
+let lastFile = null, lastBlob = null, lastName = '';
+let dl = null;
+if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
+async function saveFile(blob, name, btn){
+  if (!dl) return false;
+  try { await dl.save({filename:name, data:blob}); btn.textContent = 'Guardado'; }
+  catch (e){ btn.textContent = e && e.code === 'declined' ? 'Descarga cancelada' : 'No se pudo guardar aquí'; }
+  setTimeout(() => btn.textContent = btn.dataset.label, 2200);
+  return true;
+}
 function showResult(){
   const type = recMime.split(';')[0]; const ext = type.includes('mp4') ? 'mp4' : 'webm';
   const blob = new Blob(chunks, {type});
@@ -640,10 +649,11 @@ function showResult(){
   const ov = $('outVid'); if (ov.src) URL.revokeObjectURL(ov.src); ov.src = url;
   $('dlBtn').href = url; $('dlBtn').download = name;
   $('outMeta').textContent = `${name} · ${(blob.size/1048576).toFixed(1)} MB · ${W}×${H}` + (ext === 'webm' ? ' · formato WebM (Facebook lo acepta; para MP4 usa Safari o Chrome reciente)' : '');
+  lastBlob = blob; lastName = name;
   try { lastFile = new File([blob], name, {type}); } catch { lastFile = null; }
   $('shareBtn').hidden = !(lastFile && navigator.canShare && navigator.canShare({files:[lastFile]}));
   $('caption').value = buildCaption();
-  $('sandboxNote').hidden = window.self === window.top;
+  $('sandboxNote').hidden = window.self === window.top || !!dl;
   $('result').hidden = false; $('result').scrollIntoView({behavior:'smooth', block:'start'});
   playing = true; updatePlayBtn(); seek(0);
 }
@@ -736,11 +746,15 @@ $('shareBtn').addEventListener('click', async () => {
 });
 $('coverBtn').addEventListener('click', () => {
   const tl = TL(), keep = t; render(tl.intro + Math.min(2.5, tl.main));
-  cv.toBlob(b => {
+  cv.toBlob(async b => {
+    const name = `portada-${slug(S.headline)}.png`;
+    if (await saveFile(b, name, $('coverBtn'))){ t = keep; return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `portada-${slug(S.headline)}.png`;
     document.body.appendChild(a); a.click(); a.remove(); t = keep;
   }, 'image/png');
 });
+$('dlBtn').dataset.label = 'Descargar video'; $('coverBtn').dataset.label = 'Descargar portada';
+$('dlBtn').addEventListener('click', e => { if (dl && lastBlob){ e.preventDefault(); saveFile(lastBlob, lastName, $('dlBtn')); } });
 $('copyBtn').addEventListener('click', async () => {
   const ta = $('caption');
   try { await navigator.clipboard.writeText(ta.value); $('copyBtn').textContent = 'Copiado'; }
