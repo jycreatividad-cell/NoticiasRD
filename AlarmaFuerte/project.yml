@@ -1,0 +1,40 @@
+name: AlarmaFuerte
+options:
+  bundleIdPrefix: com.tunombre
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""   # Pon aquí tu Team ID o elígelo en Xcode > Signing
+targets:
+  AlarmaFuerte:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      - path: Sounds
+        buildPhase: resources
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Alarma Fuerte
+        UILaunchScreen: {}
+        NSAlarmKitUsageDescription: "Para que tus alarmas suenen fuerte incluso en modo silencio y con el iPhone bloqueado."
+        NSSupportsLiveActivities: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    dependencies:
+      - target: AlarmaWidget
+  AlarmaWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - Shared
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Alarma Fuerte
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
